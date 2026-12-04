@@ -1,10 +1,14 @@
+
 nameOverride: "account-service"
 fullnameOverride: "account-service"
-replicaCount: 1
+
+replicaCount: 2
+
 image:
   repository: 65486509/account-service
   tag: "1.0.43"
-  pullPolicy: Always
+  pullPolicy: IfNotPresent
+
 service:
   enabled: true
   type: ClusterIP
@@ -15,9 +19,11 @@ service:
     - name: management
       port: 8092
       targetPort: management
+
 containerPorts:
   http: 8082
   management: 8092
+
 serviceMonitor:
   enabled: true
   port: management
@@ -29,29 +35,59 @@ serviceMonitor:
   labels: {}
   relabelings: []
   metricRelabelings: []
+
 serviceAccount:
   create: true
   name: "account-service-sa"
   automount: false
   annotations: {}
+
 podLabels:
   network-role: backend
   access.postgres: "true"
   access.keycloak: "true"
   exposed-via-gateway: "true"
+
 configMap:
   enabled: true
   data:
     SPRING_PROFILES_ACTIVE: docker
-    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-postgresql.postgres.svc.cluster.local:5432/accountdb
+    SPRING_DATASOURCE_URL: "jdbc:postgresql://<RDS_ENDPOINT>:5432/account_db"
     SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
     SERVER_PORT: "8082"
     MANAGEMENT_SERVER_PORT: "8092"
+
+# Database credentials will come from
+# AWS Secrets Manager through External Secrets Operator.
 secret:
+  enabled: false
+
+externalSecret:
   enabled: true
+  secretName: account-service
+  refreshInterval: 1h
+
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+
+  target:
+    creationPolicy: Owner
+    deletionPolicy: Retain
+
   data:
-    SPRING_DATASOURCE_USERNAME: accountuser
-    SPRING_DATASOURCE_PASSWORD: accountpass
+    - secretKey: SPRING_DATASOURCE_USERNAME
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_USERNAME_PROPERTY
+
+    - secretKey: SPRING_DATASOURCE_PASSWORD
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_PASSWORD_PROPERTY
+
+  dataFrom: []
+
 resources:
   enabled: true
   requests:
@@ -60,6 +96,7 @@ resources:
   limits:
     cpu: 500m
     memory: 512Mi
+
 startupProbe:
   enabled: true
   config:
@@ -69,6 +106,7 @@ startupProbe:
     failureThreshold: 30
     periodSeconds: 10
     timeoutSeconds: 3
+
 readinessProbe:
   enabled: true
   config:
@@ -79,6 +117,7 @@ readinessProbe:
     periodSeconds: 10
     timeoutSeconds: 3
     failureThreshold: 3
+
 livenessProbe:
   enabled: true
   config:
@@ -89,7 +128,59 @@ livenessProbe:
     periodSeconds: 10
     timeoutSeconds: 3
     failureThreshold: 3
+
+hpa:
+  enabled: true
+
+  minReplicas: 2
+  maxReplicas: 5
+
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+nodeSelector:
+  workload-type: workloads
+
+tolerations: []
+
 affinity:
-  enabled: false
+  enabled: true
+
 topologySpreadConstraints:
-  enabled: false
+  enabled: true

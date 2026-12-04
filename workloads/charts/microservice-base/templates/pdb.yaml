@@ -1,4 +1,10 @@
 {{- if .Values.pdb.enabled }}
+{{- if and (ne .Values.pdb.minAvailable nil) (ne .Values.pdb.maxUnavailable nil) }}
+{{- fail "PDB cannot specify both minAvailable and maxUnavailable" }}
+{{- end }}
+{{- if and (eq .Values.pdb.minAvailable nil) (eq .Values.pdb.maxUnavailable nil) }}
+{{- fail "PDB requires either minAvailable or maxUnavailable" }}
+{{- end }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -6,12 +12,11 @@ metadata:
   labels:
     {{- include "microservice.labels" . | nindent 4 }}
 spec:
-{{- if .Values.pdb.minAvailable }}
+  {{- if ne .Values.pdb.minAvailable nil }}
   minAvailable: {{ .Values.pdb.minAvailable }}
-{{- end }}
-{{- if .Values.pdb.maxUnavailable }}
+  {{- else }}
   maxUnavailable: {{ .Values.pdb.maxUnavailable }}
-{{- end }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "microservice.selectorLabels" . | nindent 6 }}

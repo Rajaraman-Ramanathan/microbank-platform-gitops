@@ -10,37 +10,31 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: {{ include "microservice.fullname" . }}
+
   minReplicas: {{ .Values.hpa.minReplicas }}
   maxReplicas: {{ .Values.hpa.maxReplicas }}
+
+  {{- with .Values.hpa.metrics }}
   metrics:
-  {{- if .Values.hpa.targetCPUUtilizationPercentage }}
-  - type: Resource
-    resource:
-      name: cpu
-      target:
-        type: Utilization
-        averageUtilization: {{ .Values.hpa.targetCPUUtilizationPercentage }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if .Values.hpa.targetMemoryUtilizationPercentage }}
-  - type: Resource
-    resource:
-      name: memory
-      target:
-        type: Utilization
-        averageUtilization: {{ .Values.hpa.targetMemoryUtilizationPercentage }}
-  {{- end }}
-  {{- with .Values.hpa.customMetrics }}
-{{ toYaml . | nindent 2 }}
-  {{- end }}
+
+  {{- with .Values.hpa.behavior }}
   behavior:
+    {{- with .scaleUp }}
     scaleUp:
-      stabilizationWindowSeconds: {{ .Values.hpa.behavior.scaleUp.stabilizationWindowSeconds }}
+      stabilizationWindowSeconds: {{ .stabilizationWindowSeconds }}
+      selectPolicy: {{ .selectPolicy }}
       policies:
-      {{- toYaml .Values.hpa.behavior.scaleUp.policies | nindent 6 }}
-      selectPolicy: {{ .Values.hpa.behavior.scaleUp.selectPolicy }}
+        {{- toYaml .policies | nindent 8 }}
+    {{- end }}
+
+    {{- with .scaleDown }}
     scaleDown:
-      stabilizationWindowSeconds: {{ .Values.hpa.behavior.scaleDown.stabilizationWindowSeconds }}
+      stabilizationWindowSeconds: {{ .stabilizationWindowSeconds }}
+      selectPolicy: {{ .selectPolicy }}
       policies:
-      {{- toYaml .Values.hpa.behavior.scaleDown.policies | nindent 6 }}
-      selectPolicy: {{ .Values.hpa.behavior.scaleDown.selectPolicy }}
+        {{- toYaml .policies | nindent 8 }}
+    {{- end }}
+  {{- end }}
 {{- end }}

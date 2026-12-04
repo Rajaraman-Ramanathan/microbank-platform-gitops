@@ -1,12 +1,13 @@
 nameOverride: "notification-service"
 fullnameOverride: "notification-service"
-replicaCount: 1
-global:
-  component: worker
+
+replicaCount: 2
+
 image:
   repository: 65486509/notification-service
   tag: "1.0.43"
-  pullPolicy: Always
+  pullPolicy: IfNotPresent
+
 service:
   enabled: true
   type: ClusterIP
@@ -17,9 +18,11 @@ service:
     - name: management
       port: 8095
       targetPort: management
+
 containerPorts:
   http: 8085
   management: 8095
+
 serviceMonitor:
   enabled: true
   port: management
@@ -31,33 +34,82 @@ serviceMonitor:
   labels: {}
   relabelings: []
   metricRelabelings: []
+
 serviceAccount:
   create: true
   name: "notification-service-sa"
   automount: false
   annotations: {}
+
 podLabels:
   network-role: worker
   access.rabbitmq: "true"
   access.smtp: "true"
+
 configMap:
   enabled: true
   data:
     SPRING_PROFILES_ACTIVE: docker
-    SPRING_RABBITMQ_HOST: rabbitmq.rabbitmq.svc.cluster.local
-    SPRING_RABBITMQ_PORT: "5672"
-    SPRING_MAIL_HOST: maildev.maildev.svc.cluster.local
-    SPRING_MAIL_PORT: "1025"
+
+    # Amazon MQ - RabbitMQ
+    SPRING_RABBITMQ_HOST: "<AMAZON_MQ_RABBITMQ_ENDPOINT>"
+    SPRING_RABBITMQ_PORT: "5671"
+    SPRING_RABBITMQ_SSL_ENABLED: "true"
+
+    # Amazon SES - SMTP
+    SPRING_MAIL_HOST: "email-smtp.<AWS_REGION>.amazonaws.com"
+    SPRING_MAIL_PORT: "587"
+    SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
+    SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
+    SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "true"
+
+    AWS_REGION: "<AWS_REGION>"
     SENDER_EMAIL: no-reply@microbank.co
+
     SERVER_PORT: "8085"
     MANAGEMENT_SERVER_PORT: "8095"
+
 secret:
+  enabled: false
+
+externalSecret:
   enabled: true
+  secretName: notification-service
+  refreshInterval: 1h
+
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+
+  target:
+    creationPolicy: Owner
+    deletionPolicy: Retain
+
   data:
-    SPRING_RABBITMQ_USERNAME: devuser
-    SPRING_RABBITMQ_PASSWORD: devpassword
-    SPRING_MAIL_USERNAME: maildev
-    SPRING_MAIL_PASSWORD: maildev
+    # Amazon MQ credentials
+    - secretKey: SPRING_RABBITMQ_USERNAME
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_RABBITMQ_USERNAME_PROPERTY
+
+    - secretKey: SPRING_RABBITMQ_PASSWORD
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_RABBITMQ_PASSWORD_PROPERTY
+
+    # Amazon SES SMTP credentials
+    - secretKey: SPRING_MAIL_USERNAME
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_SES_SMTP_USERNAME_PROPERTY
+
+    - secretKey: SPRING_MAIL_PASSWORD
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_SES_SMTP_PASSWORD_PROPERTY
+
+  dataFrom: []
+
 resources:
   enabled: true
   requests:
@@ -66,6 +118,7 @@ resources:
   limits:
     cpu: 500m
     memory: 512Mi
+
 startupProbe:
   enabled: true
   config:
@@ -75,6 +128,7 @@ startupProbe:
     failureThreshold: 60
     periodSeconds: 5
     timeoutSeconds: 3
+
 readinessProbe:
   enabled: true
   config:
@@ -85,6 +139,7 @@ readinessProbe:
     periodSeconds: 15
     timeoutSeconds: 3
     failureThreshold: 3
+
 livenessProbe:
   enabled: true
   config:
@@ -95,7 +150,58 @@ livenessProbe:
     periodSeconds: 30
     timeoutSeconds: 5
     failureThreshold: 6
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+nodeSelector:
+  workload-type: workloads
+
+tolerations: []
+
 affinity:
-  enabled: false
+  enabled: true
+
 topologySpreadConstraints:
-  enabled: false
+  enabled: true
