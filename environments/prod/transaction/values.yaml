@@ -1,12 +1,14 @@
+
 nameOverride: "transaction-service"
 fullnameOverride: "transaction-service"
-replicaCount: 1
-global:
-  component: backend
+
+replicaCount: 2
+
 image:
   repository: 65486509/transaction-service
   tag: "1.0.43"
-  pullPolicy: Always
+  pullPolicy: IfNotPresent
+
 service:
   enabled: true
   type: ClusterIP
@@ -17,9 +19,11 @@ service:
     - name: management
       port: 8093
       targetPort: management
+
 containerPorts:
   http: 8083
   management: 8093
+
 serviceMonitor:
   enabled: true
   port: management
@@ -31,34 +35,77 @@ serviceMonitor:
   labels: {}
   relabelings: []
   metricRelabelings: []
+
 serviceAccount:
   create: true
   name: "transaction-service-sa"
   automount: false
   annotations: {}
+
 podLabels:
   network-role: backend
   access.postgres: "true"
   access.rabbitmq: "true"
   access.keycloak: "true"
   exposed-via-gateway: "true"
+
 configMap:
   enabled: true
   data:
     SPRING_PROFILES_ACTIVE: docker
-    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-postgresql.postgres.svc.cluster.local:5432/transactiondb
+
+    # AWS RDS PostgreSQL
+    SPRING_DATASOURCE_URL: "jdbc:postgresql://<RDS_ENDPOINT>:5432/transaction_db"
     SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
-    SPRING_RABBITMQ_HOST: rabbitmq.rabbitmq.svc.cluster.local
-    SPRING_RABBITMQ_PORT: "5672"
-    SPRING_RABBITMQ_USERNAME: devuser
+
+    # Amazon MQ RabbitMQ
+    SPRING_RABBITMQ_HOST: "<AMAZON_MQ_ENDPOINT>"
+    SPRING_RABBITMQ_PORT: "5671"
+    SPRING_RABBITMQ_SSL_ENABLED: "true"
+
+    # Spring Security JWT validation
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "https://auth.microbankapp.com/realms/microbank"
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: "https://auth.microbankapp.com/realms/microbank/protocol/openid-connect/certs"
+
     SERVER_PORT: "8083"
     MANAGEMENT_SERVER_PORT: "8093"
+
 secret:
+  enabled: false
+
+externalSecret:
   enabled: true
+  secretName: transaction-service
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  target:
+    creationPolicy: Owner
+    deletionPolicy: Retain
   data:
-    SPRING_DATASOURCE_USERNAME: transactionuser
-    SPRING_DATASOURCE_PASSWORD: transactionpass
-    SPRING_RABBITMQ_PASSWORD: devpassword
+    - secretKey: SPRING_DATASOURCE_USERNAME
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_USERNAME_PROPERTY
+
+    - secretKey: SPRING_DATASOURCE_PASSWORD
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_PASSWORD_PROPERTY
+
+    - secretKey: SPRING_RABBITMQ_USERNAME
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_RABBITMQ_USERNAME_PROPERTY
+
+    - secretKey: SPRING_RABBITMQ_PASSWORD
+      remoteRef:
+        key: PLACEHOLDER_AWS_SECRET_NAME
+        property: PLACEHOLDER_RABBITMQ_PASSWORD_PROPERTY
+
+  dataFrom: []
+
 resources:
   enabled: true
   requests:
@@ -67,6 +114,7 @@ resources:
   limits:
     cpu: 700m
     memory: 768Mi
+
 startupProbe:
   enabled: true
   config:
@@ -76,6 +124,7 @@ startupProbe:
     failureThreshold: 40
     periodSeconds: 5
     timeoutSeconds: 3
+
 readinessProbe:
   enabled: true
   config:
@@ -86,6 +135,7 @@ readinessProbe:
     periodSeconds: 10
     timeoutSeconds: 3
     failureThreshold: 2
+
 livenessProbe:
   enabled: true
   config:
@@ -96,7 +146,54 @@ livenessProbe:
     periodSeconds: 20
     timeoutSeconds: 5
     failureThreshold: 5
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+nodeSelector:
+  workload-type: workloads
+
+tolerations: []
+
 affinity:
-  enabled: false
+  enabled: true
+
 topologySpreadConstraints:
-  enabled: false
+  enabled: true

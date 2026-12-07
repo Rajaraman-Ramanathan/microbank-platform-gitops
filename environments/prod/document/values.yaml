@@ -66,6 +66,10 @@ configMap:
     SERVER_PORT: "8084"
     MANAGEMENT_SERVER_PORT: "8094"
 
+    # Spring Security JWT validation
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "https://auth.microbankapp.com/realms/microbank"
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: "https://auth.microbankapp.com/realms/microbank/protocol/openid-connect/certs"
+
 secret:
   enabled: false
 

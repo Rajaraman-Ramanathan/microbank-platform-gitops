@@ -2,7 +2,7 @@ keycloak:
   serviceAccount:
     create: true
     name: keycloak-sa
-  
+
   replicas: 1
 
   image:
@@ -21,6 +21,7 @@ keycloak:
       cpu: 500m
       memory: 1Gi
     limits:
+      cpu: "1"
       memory: 2Gi
 
   extraEnv: |
@@ -29,27 +30,35 @@ keycloak:
         secretKeyRef:
           name: keycloak-secret
           key: username
+
     - name: KEYCLOAK_ADMIN_PASSWORD
       valueFrom:
         secretKeyRef:
           name: keycloak-secret
           key: password
+
     - name: KC_DB
       value: postgres
-    - name: KC_DB_URL_HOST
-      value: postgres-postgresql.postgres.svc.cluster.local
-    - name: KC_DB_URL_DATABASE
-      value: keycloakdb
+
+    - name: KC_DB_URL
+      value: "jdbc:postgresql://<RDS_ENDPOINT>:5432/keycloak_db?sslmode=require"
+
     - name: KC_DB_USERNAME
-      value: keycloakuser
+      valueFrom:
+        secretKeyRef:
+          name: keycloak-secret
+          key: db-username
+
     - name: KC_DB_PASSWORD
-      value: keycloakpass
+      valueFrom:
+        secretKeyRef:
+          name: keycloak-secret
+          key: db-password
 
   startupProbe: |
     httpGet:
-      path: /health
-      port: 8080
-    initialDelaySeconds: 30
+      path: /health/started
+      port: 9000
     timeoutSeconds: 5
     failureThreshold: 60
     periodSeconds: 10
@@ -57,8 +66,7 @@ keycloak:
   livenessProbe: |
     httpGet:
       path: /health/live
-      port: http
-    initialDelaySeconds: 60
+      port: 9000
     timeoutSeconds: 6
     failureThreshold: 5
     periodSeconds: 15
@@ -66,8 +74,7 @@ keycloak:
   readinessProbe: |
     httpGet:
       path: /health/ready
-      port: http
-    initialDelaySeconds: 30
+      port: 9000
     timeoutSeconds: 5
     failureThreshold: 5
     periodSeconds: 10
@@ -107,8 +114,9 @@ keycloak:
 
   command:
     - "/opt/keycloak/bin/kc.sh"
+
   args:
-    - "start-dev"
+    - "start"
     - "--import-realm"
 
   extraVolumes: |

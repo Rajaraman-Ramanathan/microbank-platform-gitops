@@ -57,6 +57,10 @@ configMap:
     SERVER_PORT: "8082"
     MANAGEMENT_SERVER_PORT: "8092"
 
+    # Spring Security JWT validation
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "https://auth.microbankapp.com/realms/microbank"
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: "https://auth.microbankapp.com/realms/microbank/protocol/openid-connect/certs"
+
 # Database credentials will come from
 # AWS Secrets Manager through External Secrets Operator.
 secret:

@@ -1,12 +1,13 @@
 nameOverride: "apigateway-ingress"
 fullnameOverride: "apigateway-ingress"
-replicaCount: 1
-global:
-  component: gateway
+
+replicaCount: 2
+
 image:
   repository: 65486509/apigateway-service
   tag: "1.0.42"
-  pullPolicy: Always
+  pullPolicy: IfNotPresent
+
 service:
   enabled: true
   type: ClusterIP
@@ -17,9 +18,11 @@ service:
     - name: management
       port: 8124
       targetPort: management
+
 containerPorts:
   http: 8123
   management: 8124
+
 serviceMonitor:
   enabled: true
   port: management
@@ -31,22 +34,31 @@ serviceMonitor:
   labels: {}
   relabelings: []
   metricRelabelings: []
+
 serviceAccount:
   create: true
   name: "apigateway-service-sa"
   automount: false
   annotations: {}
+
+podLabels:
+  network-role: gateway
+  access.keycloak: "true"
+
 configMap:
   enabled: true
   data:
     SPRING_PROFILES_ACTIVE: docker
     SERVER_PORT: "8123"
     MANAGEMENT_SERVER_PORT: "8124"
+
+    # Spring Security JWT validation
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "https://auth.microbankapp.com/realms/microbank"
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: "https://auth.microbankapp.com/realms/microbank/protocol/openid-connect/certs"
+
 secret:
   enabled: false
-podLabels:
-  network-role: gateway
-  access.keycloak: "true"
+
 resources:
   enabled: true
   requests:
@@ -55,6 +67,7 @@ resources:
   limits:
     cpu: 500m
     memory: 512Mi
+
 startupProbe:
   enabled: true
   config:
@@ -64,6 +77,7 @@ startupProbe:
     failureThreshold: 60
     periodSeconds: 5
     timeoutSeconds: 3
+
 readinessProbe:
   enabled: true
   config:
@@ -74,6 +88,7 @@ readinessProbe:
     periodSeconds: 10
     timeoutSeconds: 3
     failureThreshold: 3
+
 livenessProbe:
   enabled: true
   config:
@@ -84,10 +99,57 @@ livenessProbe:
     periodSeconds: 10
     timeoutSeconds: 3
     failureThreshold: 3
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+nodeSelector:
+  workload-type: workloads
+
+tolerations: []
+
 affinity:
-  enabled: false
+  enabled: true
+
 topologySpreadConstraints:
-  enabled: false
+  enabled: true
 
 ingress:
   enabled: true
@@ -98,7 +160,7 @@ ingress:
 
     # ALB listeners
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
-    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
 
     # ACM certificate
     alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:ACCOUNT_ID:certificate/CERTIFICATE_ID
