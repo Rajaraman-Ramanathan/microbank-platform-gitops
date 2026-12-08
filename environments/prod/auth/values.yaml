@@ -78,7 +78,6 @@ configMap:
     KEYCLOAK_CONFIG_SERVER_URL: "http://keycloak.identity.svc.cluster.local:8080"
     KEYCLOAK_CONFIG_REALM: master
     KEYCLOAK_CONFIG_CLIENT_ID: admin-cli
-    KEYCLOAK_CONFIG_USERNAME: admin
 
     SERVER_PORT: "8081"
     MANAGEMENT_SERVER_PORT: "8091"
@@ -103,35 +102,41 @@ externalSecret:
     # RDS PostgreSQL credentials
     - secretKey: SPRING_DATASOURCE_USERNAME
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_POSTGRES_USERNAME_PROPERTY
+        key: microbank/prod/auth-service
+        property: username
 
     - secretKey: SPRING_DATASOURCE_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_POSTGRES_PASSWORD_PROPERTY
+        key: microbank/prod/auth-service
+        property: password
 
     # ElastiCache Redis authentication
     - secretKey: SPRING_DATA_REDIS_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_REDIS_PASSWORD_PROPERTY
+        key: microbank/prod/redis
+        property: password
 
     # Keycloak client and administrative credentials
     - secretKey: KEYCLOAK_LOGIN_CLIENT_SECRET
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_KEYCLOAK_LOGIN_CLIENT_SECRET_PROPERTY
+        key: microbank/prod/auth-service
+        property: keycloak_login_client_secret
+
+    # Keycloak administrator credentials
+    - secretKey: KEYCLOAK_CONFIG_USERNAME
+      remoteRef:
+        key: microbank/prod/keycloak
+        property: username
 
     - secretKey: KEYCLOAK_CONFIG_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_KEYCLOAK_ADMIN_PASSWORD_PROPERTY
+        key: microbank/prod/keycloak
+        property: password
 
     - secretKey: KEYCLOAK_CONFIG_CLIENT_SECRET
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_KEYCLOAK_CONFIG_CLIENT_SECRET_PROPERTY
+        key: microbank/prod/keycloak-config-client
+        property: client_secret
 
   dataFrom: []
 

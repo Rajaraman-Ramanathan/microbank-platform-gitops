@@ -82,13 +82,13 @@ externalSecret:
   data:
     - secretKey: SPRING_DATASOURCE_USERNAME
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_USERNAME_PROPERTY
+        key: microbank/prod/account-service
+        property: username
 
     - secretKey: SPRING_DATASOURCE_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_PASSWORD_PROPERTY
+        key: microbank/prod/account-service
+        property: password
 
   dataFrom: []
 
