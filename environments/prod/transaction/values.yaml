@@ -1,4 +1,3 @@
-
 nameOverride: "transaction-service"
 fullnameOverride: "transaction-service"
 
@@ -86,23 +85,23 @@ externalSecret:
   data:
     - secretKey: SPRING_DATASOURCE_USERNAME
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_USERNAME_PROPERTY
+        key: microbank/prod/transaction-service
+        property: username
 
     - secretKey: SPRING_DATASOURCE_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_PASSWORD_PROPERTY
+        key: microbank/prod/transaction-service
+        property: password
 
     - secretKey: SPRING_RABBITMQ_USERNAME
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_RABBITMQ_USERNAME_PROPERTY
+        key: microbank/prod/rabbitmq
+        property: username
 
     - secretKey: SPRING_RABBITMQ_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_RABBITMQ_PASSWORD_PROPERTY
+        key: microbank/prod/rabbitmq
+        property: password
 
   dataFrom: []
 

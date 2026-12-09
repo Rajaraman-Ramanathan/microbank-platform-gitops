@@ -39,7 +39,8 @@ serviceAccount:
   create: true
   name: "notification-service-sa"
   automount: false
-  annotations: {}
+  annotations:
+    eks.amazonaws.com/role-arn: "<NOTIFICATION_SERVICE_IRSA_ROLE_ARN>"
 
 podLabels:
   network-role: worker
@@ -64,7 +65,7 @@ configMap:
     SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "true"
 
     AWS_REGION: "<AWS_REGION>"
-    SENDER_EMAIL: no-reply@microbank.co
+    SENDER_EMAIL: "no-reply@microbankapp.com"
 
     SERVER_PORT: "8085"
     MANAGEMENT_SERVER_PORT: "8095"
@@ -89,13 +90,13 @@ externalSecret:
     # Amazon MQ credentials
     - secretKey: SPRING_RABBITMQ_USERNAME
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_RABBITMQ_USERNAME_PROPERTY
+        key: microbank/prod/rabbitmq
+        property: username
 
     - secretKey: SPRING_RABBITMQ_PASSWORD
       remoteRef:
-        key: PLACEHOLDER_AWS_SECRET_NAME
-        property: PLACEHOLDER_RABBITMQ_PASSWORD_PROPERTY
+        key: microbank/prod/rabbitmq
+        property: password
 
     # Amazon SES SMTP credentials
     - secretKey: SPRING_MAIL_USERNAME
