@@ -38,8 +38,9 @@ serviceMonitor:
 serviceAccount:
   create: true
   name: "document-service-sa"
-  automount: false
-  annotations: {}
+  automount: true
+  annotations:
+    eks.amazonaws.com/role-arn: "<DOCUMENT_SERVICE_IRSA_ROLE_ARN>"
 
 podLabels:
   network-role: backend
