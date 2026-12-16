@@ -10,7 +10,7 @@ aws-ebs-csi-driver:
       name: ebs-csi-controller-sa
 
       annotations:
-        eks.amazonaws.com/role-arn: ""
+        eks.amazonaws.com/role-arn: "<ACTUAL_EBS_CSI_CONTROLLER_IRSA_ROLE_ARN>"
 
     resources:
       requests:
@@ -23,10 +23,10 @@ aws-ebs-csi-driver:
     logLevel: 2
 
     nodeSelector:
-      node-role: platform
+      role: platform
 
     tolerations:
-      - key: dedicated
+      - key: workload
         operator: Equal
         value: platform
         effect: NoSchedule
@@ -39,15 +39,12 @@ aws-ebs-csi-driver:
               topologyKey: kubernetes.io/hostname
               labelSelector:
                 matchLabels:
-                  app.kubernetes.io/component: controller
+                  app: ebs-csi-controller
 
     topologySpreadConstraints:
       - maxSkew: 1
         topologyKey: topology.kubernetes.io/zone
         whenUnsatisfiable: ScheduleAnyway
-        labelSelector:
-          matchLabels:
-            app.kubernetes.io/component: controller
 
   node:
     priorityClassName: system-node-critical
@@ -70,3 +67,4 @@ aws-ebs-csi-driver:
     parameters:
       type: gp3
       fsType: ext4
+      encrypted: "true"
