@@ -11,9 +11,8 @@ external-secrets:
   serviceAccount:
     create: true
     name: external-secrets-sa
-
     annotations:
-      eks.amazonaws.com/role-arn: ""
+      eks.amazonaws.com/role-arn: "<EXTERNAL_SECRETS_IRSA_ROLE_ARN>"
 
   resources:
     requests:
@@ -25,10 +24,11 @@ external-secrets:
 
   podDisruptionBudget:
     enabled: true
+    minAvailable: 1
 
   metrics:
     service:
-      enabled: true
+      enabled: false
 
   webhook:
     create: true
@@ -37,3 +37,13 @@ external-secrets:
   certController:
     create: true
     replicaCount: 2
+
+  global:
+    nodeSelector:
+      role: platform
+
+    tolerations:
+      - key: workload
+        operator: Equal
+        value: platform
+        effect: NoSchedule

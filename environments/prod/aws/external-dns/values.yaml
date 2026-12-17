@@ -1,37 +1,26 @@
 external-dns:
-  replicaCount: 2
 
-  provider: aws
+  provider:
+    name: aws
 
   policy: sync
-
   registry: txt
-
   txtOwnerId: microbank-prod
-
-  ingressClassFilters:
-    - nginx
 
   domainFilters:
     - microbankapp.com
-
-  serviceAccount:
-    create: true
-    name: external-dns-sa
-
-    annotations:
-      eks.amazonaws.com/role-arn: ""
 
   sources:
     - service
     - ingress
 
-  interval: 1m
+  extraArgs:
+    ingress-class: alb
 
+  interval: 1m
   triggerLoopOnEvent: true
 
   logLevel: info
-
   logFormat: text
 
   priorityClassName: platform-critical
@@ -44,12 +33,19 @@ external-dns:
       cpu: 300m
       memory: 256Mi
 
-  podDisruptionBudget:
-    enabled: true
-    minAvailable: 1
+  serviceAccount:
+    create: true
+    name: external-dns-sa
+    annotations:
+      eks.amazonaws.com/role-arn: "<EXTERNAL_DNS_IRSA_ROLE_ARN>"
+
+  nodeSelector:
+    role: platform
+
+  tolerations:
+    - key: workload
+      operator: Equal
+      value: platform
+      effect: NoSchedule
 
   affinity: {}
-
-  nodeSelector: {}
-
-  tolerations: []
